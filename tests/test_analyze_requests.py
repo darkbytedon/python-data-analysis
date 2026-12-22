@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from analyze_requests import analyze_requests, export_to_csv
+from analyze_requests import analyze_requests, export_to_csv, export_to_json
 
 
 class TestRequestAnalysis(unittest.TestCase):
@@ -139,6 +139,29 @@ class TestRequestAnalysis(unittest.TestCase):
         self.assertIn(["successful_requests", "4"], rows)
         self.assertIn(["success_rate_percent", "66.67"], rows)
 
+
+
+    def test_export_to_json(self):
+        results = {
+            "valid_requests": 6,
+            "successful_requests": 4,
+            "failed_requests": 2,
+            "success_rate_percent": 66.67
+        }
+
+        with tempfile.TemporaryDirectory() as directory:
+            output_file = Path(directory) / "report.json"
+
+            with patch("builtins.print"):
+                export_to_json(results, output_file)
+
+            with output_file.open(encoding="utf-8") as file:
+                exported_results = json.load(file)
+
+        self.assertEqual(exported_results["valid_requests"], 6)
+        self.assertEqual(exported_results["successful_requests"], 4)
+        self.assertEqual(exported_results["failed_requests"], 2)
+        self.assertEqual(exported_results["success_rate_percent"], 66.67)
 
 
 if __name__ == "__main__":

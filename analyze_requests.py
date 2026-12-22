@@ -116,6 +116,17 @@ def export_to_csv(results, output_file):
     print(f"CSV report exported to: {output_file}")
 
 
+def export_to_json(results, output_file):
+    with Path(output_file).open(
+        "w",
+        encoding="utf-8"
+    ) as file:
+        json.dump(results, file, indent=4)
+
+    print(f"JSON report exported to: {output_file}")
+
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Analyze application request data stored in JSONL format."
@@ -131,11 +142,20 @@ def main():
         help="Optional path for exporting analysis results as CSV"
     )
 
+    parser.add_argument(
+        "--json-output",
+        help="Optional path for exporting analysis results as JSON"
+    )
+
     args = parser.parse_args()
     results = analyze_requests(args.file)
 
-    if results is not None and args.output:
-        export_to_csv(results, args.output)
+    if results is not None:
+        if args.output:
+            export_to_csv(results, args.output)
+
+        if args.json_output:
+            export_to_json(results, args.json_output)
 
 
 if __name__ == "__main__":
