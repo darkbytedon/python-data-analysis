@@ -1,0 +1,12 @@
+{"request_id":1,"status":"success","http_status":200,"response_ms":120}
+{"request_id":2,"status":"success","http_status":201,"response_ms":180}
+{"request_id":3,"status":"success","http_status":200,"response_ms":95}
+{"request_id":4,"status":"success","http_status":204,"response_ms":75}
+{"request_id":5,"status":"success","http_status":301,"response_ms":220}
+{"request_id":6,"status":"error","http_status":400,"response_ms":350}
+{"request_id":7,"status":"error","http_status":401,"response_ms":180}
+{"request_id":8,"status":"error","http_status":403,"response_ms":250}
+{"request_id":9,"status":"error","http_status":404,"response_ms":450}
+{"request_id":10,"status":"error","http_status":429,"response_ms":1100}
+{"request_id":11,"status":"error","http_status":500,"response_ms":1800}
+{"request_id":12,"status":"error","http_status":503,"response_ms":2400}
