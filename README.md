@@ -124,17 +124,77 @@ Run the automated test suite:
 
     python3 -m unittest discover -s tests -v
 
-The project currently includes 32 automated tests covering request analysis, input validation, response-time calculations, HTTP status codes, slow-request detection, and CSV/JSON exports.
+The project currently includes 64 automated tests covering HTTP request analytics, security-event analysis, IP and timestamp validation, sliding-window alert detection, response-time calculations, HTTP status codes, and CSV/JSON exports.
+
+## HTTP Security Event Analysis
+
+The project also includes `http_security_analyser.py`, a command-line tool for identifying repeated HTTP security events in JSON Lines (JSONL) logs.
+
+### Security analyser features
+
+- Validates IPv4 and IPv6 source addresses.
+- Validates HTTP status codes from 100 to 599.
+- Requires timezone-aware ISO 8601 timestamps and normalizes them to UTC.
+- Rejects malformed JSON and invalid event records.
+- Detects repeated HTTP events using a five-minute sliding window.
+- Reports invalid records and invalid timestamps separately.
+
+### Security event input format
+
+Each JSONL record must contain:
+
+| Field | Requirement | Description |
+|---|---|---|
+| ip | Required | Source IPv4 or IPv6 address |
+| http_status | Required | Integer HTTP status code from 100 to 599 |
+| path | Required | Non-empty request path |
+| timestamp | Required | Timezone-aware ISO 8601 timestamp |
+
+Example:
+
+    {"ip":"192.168.1.10","http_status":401,"path":"/login","timestamp":"2026-12-22T10:00:00Z"}
+
+Timestamps must include timezone information. The analyser converts valid timestamps to UTC before comparing events.
+
+### Detection rules
+
+| HTTP status | Threshold | Detection description |
+|---|---:|---|
+| 401 | 5 events | Repeated authentication failures |
+| 403 | 5 events | Repeated forbidden responses |
+| 404 | 3 events | Possible endpoint discovery |
+
+An alert is generated when the threshold is reached within an inclusive five-minute window for the same source IP and HTTP status code.
+
+These rules are basic detection heuristics. An alert is an indicator for investigation, not proof of malicious activity.
+
+### Run the security analyser
+
+Analyse the included security-event dataset:
+
+    python3 http_security_analyser.py sample-data/http_security_events.jsonl
+
+Analyse the invalid-record dataset:
+
+    python3 http_security_analyser.py sample-data/http_invalid_events.jsonl
+
+The security analyser uses fixed thresholds defined in the source code. It does not currently export reports or provide configurable detection thresholds.
 
 ## Project Structure
 
     python-data-analysis/
     ├── analyze_requests.py
+    ├── http_security_analyser.py
+    ├── ip_counter.py
     ├── requests.jsonl
     ├── sample-data/
-    │   └── requests.jsonl
+    │   ├── requests.jsonl
+    │   ├── http_security_events.jsonl
+    │   └── http_invalid_events.jsonl
     ├── tests/
-    │   └── test_analyze_requests.py
+    │   ├── test_analyze_requests.py
+    │   ├── test_http_security_analyser.py
+    │   └── test_ip_counter.py
     └── README.md
 
 ## Data Disclaimer
