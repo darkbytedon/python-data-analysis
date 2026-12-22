@@ -1,10 +1,11 @@
+import csv
 import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from analyze_requests import analyze_requests
+from analyze_requests import analyze_requests, export_to_csv
 
 
 class TestRequestAnalysis(unittest.TestCase):
@@ -111,6 +112,33 @@ class TestRequestAnalysis(unittest.TestCase):
         )
 
         self.assertIn("File not found", output)
+
+
+    def test_export_to_csv(self):
+        results = {
+            "valid_requests": 6,
+            "successful_requests": 4,
+            "failed_requests": 2,
+            "success_rate_percent": 66.67
+        }
+
+        with tempfile.TemporaryDirectory() as directory:
+            output_file = Path(directory) / "report.csv"
+
+            with patch("builtins.print"):
+                export_to_csv(results, output_file)
+
+            with output_file.open(
+                encoding="utf-8",
+                newline=""
+            ) as file:
+                rows = list(csv.reader(file))
+
+        self.assertEqual(rows[0], ["Metric", "Value"])
+        self.assertIn(["valid_requests", "6"], rows)
+        self.assertIn(["successful_requests", "4"], rows)
+        self.assertIn(["success_rate_percent", "66.67"], rows)
+
 
 
 if __name__ == "__main__":

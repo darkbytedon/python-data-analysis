@@ -4,7 +4,7 @@
 
 A Python command-line tool for analysing synthetic HTTP request records stored in JSON Lines (JSONL) format.
 
-The tool calculates request totals, success and failure counts, success rate, and average response times. It also validates input records and handles malformed or missing data.
+The tool calculates request totals, success and failure counts, success rate, and average response times. It validates input records, handles malformed or missing data, and supports exporting analysis results to CSV.
 
 ## Features
 
@@ -16,6 +16,7 @@ The tool calculates request totals, success and failure counts, success rate, an
 - Validates required fields and data types.
 - Rejects negative and invalid response times.
 - Handles missing files and empty datasets.
+- Exports analysis results to CSV.
 - Includes automated unit tests.
 
 ## Requirements
@@ -44,6 +45,12 @@ Run the analysis:
 
     python3 analyze_requests.py requests.jsonl
 
+Export analysis results to CSV:
+
+    python3 analyze_requests.py requests.jsonl --output report.csv
+
+The CSV report contains metric names and their calculated values.
+
 Run the automated tests:
 
     python3 -m unittest discover -s tests -v
@@ -55,6 +62,8 @@ Using the included synthetic dataset:
 - Valid requests: 6
 - Successful requests: 4
 - Failed requests: 2
+- Invalid JSON records: 0
+- Invalid records: 0
 - Success rate: 66.67%
 - Successful average: 162.5 ms
 - Failed average: 500.0 ms
@@ -65,7 +74,7 @@ Invalid records are excluded from the calculations and reported separately. The 
 
 ## Testing
 
-The project includes nine automated unit tests using Python's built-in `unittest` framework.
+The project includes ten automated unit tests using Python's built-in `unittest` framework.
 
 ## Data Disclaimer
 

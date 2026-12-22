@@ -1,4 +1,5 @@
 import argparse
+import csv
 import json
 import math
 from pathlib import Path
@@ -65,33 +66,54 @@ def analyze_requests(file_path):
         print(f"Error: File not found: {file_path}")
         return
 
+    results = {
+        "valid_requests": total_requests,
+        "successful_requests": len(successful_times),
+        "failed_requests": len(failed_times),
+        "invalid_json_records": invalid_json,
+        "invalid_records": invalid_records,
+        "success_rate_percent": (
+            round(len(successful_times) / total_requests * 100, 2)
+            if total_requests else 0
+        ),
+        "successful_average_ms": (
+            round(sum(successful_times) / len(successful_times), 2)
+            if successful_times else 0
+        ),
+        "failed_average_ms": (
+            round(sum(failed_times) / len(failed_times), 2)
+            if failed_times else 0
+        )
+    }
+
     print("\n=== REQUEST ANALYSIS ===")
-    print("Valid requests:", total_requests)
-    print("Successful requests:", len(successful_times))
-    print("Failed requests:", len(failed_times))
-    print("Invalid JSON records:", invalid_json)
-    print("Invalid records:", invalid_records)
+    print("Valid requests:", results["valid_requests"])
+    print("Successful requests:", results["successful_requests"])
+    print("Failed requests:", results["failed_requests"])
+    print("Invalid JSON records:", results["invalid_json_records"])
+    print("Invalid records:", results["invalid_records"])
+    print("Success rate:", results["success_rate_percent"], "%")
+    print("Successful average:", results["successful_average_ms"], "ms")
+    print("Failed average:", results["failed_average_ms"], "ms")
 
-    if total_requests:
-        print(
-            "Success rate:",
-            round(len(successful_times) / total_requests * 100, 2),
-            "%"
-        )
+    return results
 
-    if successful_times:
-        print(
-            "Successful average:",
-            round(sum(successful_times) / len(successful_times), 2),
-            "ms"
-        )
 
-    if failed_times:
-        print(
-            "Failed average:",
-            round(sum(failed_times) / len(failed_times), 2),
-            "ms"
-        )
+
+def export_to_csv(results, output_file):
+    with Path(output_file).open(
+        "w",
+        newline="",
+        encoding="utf-8"
+    ) as file:
+        writer = csv.writer(file)
+
+        writer.writerow(["Metric", "Value"])
+
+        for metric, value in results.items():
+            writer.writerow([metric, value])
+
+    print(f"CSV report exported to: {output_file}")
 
 
 def main():
@@ -104,8 +126,16 @@ def main():
         help="Path to the JSONL input file"
     )
 
+    parser.add_argument(
+        "--output",
+        help="Optional path for exporting analysis results as CSV"
+    )
+
     args = parser.parse_args()
-    analyze_requests(args.file)
+    results = analyze_requests(args.file)
+
+    if results is not None and args.output:
+        export_to_csv(results, args.output)
 
 
 if __name__ == "__main__":
