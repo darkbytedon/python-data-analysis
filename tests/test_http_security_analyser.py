@@ -5,6 +5,7 @@ from pathlib import Path
 
 from http_security_analyser import (
     analyse_security_events,
+    detect_sensitive_path_alerts,
     parse_timestamp,
     validate_ip,
 )
@@ -41,6 +42,102 @@ class TestHTTPSecurityAnalyser(unittest.TestCase):
             "path": "/login",
             "timestamp": timestamp,
         }
+
+    def make_sensitive_event(
+        self,
+        path,
+        ip="192.168.1.50",
+        minute=0,
+    ):
+        timestamp = f"2026-12-22T10:{minute:02d}:00Z"
+
+        event = self.make_event(
+            status=200,
+            ip=ip,
+            timestamp=timestamp,
+        )
+        event["path"] = path
+        event["timestamp"] = parse_timestamp(timestamp)
+        return event
+
+    def test_three_sensitive_paths_trigger_alert(self):
+        events = [
+            self.make_sensitive_event("/.env", minute=0),
+            self.make_sensitive_event("/admin", minute=1),
+            self.make_sensitive_event("/backup", minute=2),
+        ]
+
+        alerts = detect_sensitive_path_alerts(events)
+
+        self.assertEqual(len(alerts), 1)
+        self.assertEqual(alerts[0]["ip"], "192.168.1.50")
+        self.assertEqual(alerts[0]["count"], 3)
+        self.assertEqual(
+            alerts[0]["paths"],
+            ["/.env", "/admin", "/backup"],
+        )
+
+    def test_two_sensitive_requests_do_not_trigger_alert(self):
+        events = [
+            self.make_sensitive_event("/.env", minute=0),
+            self.make_sensitive_event("/admin", minute=1),
+        ]
+
+        self.assertEqual(detect_sensitive_path_alerts(events), [])
+
+    def test_sensitive_requests_outside_window_do_not_alert(self):
+        events = [
+            self.make_sensitive_event("/.env", minute=0),
+            self.make_sensitive_event("/admin", minute=3),
+            self.make_sensitive_event("/backup", minute=6),
+        ]
+
+        self.assertEqual(detect_sensitive_path_alerts(events), [])
+
+    def test_sensitive_requests_from_different_ips_do_not_combine(self):
+        events = [
+            self.make_sensitive_event("/.env", ip="192.168.1.50"),
+            self.make_sensitive_event("/admin", ip="192.168.1.60"),
+            self.make_sensitive_event("/backup", ip="192.168.1.70"),
+        ]
+
+        self.assertEqual(detect_sensitive_path_alerts(events), [])
+
+    def test_non_sensitive_paths_are_ignored(self):
+        events = [
+            self.make_sensitive_event("/home", minute=0),
+            self.make_sensitive_event("/login", minute=1),
+            self.make_sensitive_event("/about", minute=2),
+        ]
+
+        self.assertEqual(detect_sensitive_path_alerts(events), [])
+
+    def test_sensitive_requests_at_five_minute_boundary_trigger_alert(self):
+        events = [
+            self.make_sensitive_event("/.env", minute=0),
+            self.make_sensitive_event("/admin", minute=2),
+            self.make_sensitive_event("/backup", minute=5),
+        ]
+
+        self.assertEqual(len(detect_sensitive_path_alerts(events)), 1)
+
+    def test_analysis_report_includes_sensitive_path_alerts(self):
+        records = [
+            {
+                "ip": "192.168.1.50",
+                "http_status": 200,
+                "path": path,
+                "timestamp": f"2026-12-22T10:0{minute}:00Z",
+            }
+            for minute, path in enumerate(
+                ["/.env", "/admin", "/backup"]
+            )
+        ]
+
+        result = analyse_security_events(self.create_dataset(records))
+
+        self.assertEqual(len(result["security_alerts"]), 0)
+        self.assertEqual(len(result["sensitive_path_alerts"]), 1)
 
     def test_valid_ipv4(self):
         self.assertTrue(validate_ip("192.168.1.10"))

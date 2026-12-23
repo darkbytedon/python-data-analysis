@@ -8,6 +8,16 @@ from pathlib import Path
 
 WINDOW = timedelta(minutes=5)
 
+SENSITIVE_PATHS = {
+    "/.env",
+    "/admin",
+    "/config",
+    "/backup",
+    "/wp-login.php",
+}
+
+SENSITIVE_PATH_THRESHOLD = 3
+
 THRESHOLDS = {
     401: 5,
     403: 5,
@@ -93,6 +103,49 @@ def detect_alerts(events):
     return alerts
 
 
+
+def detect_sensitive_path_alerts(events):
+    """Detect repeated requests to sensitive paths within five minutes."""
+    grouped_events = defaultdict(list)
+
+    for event in events:
+        if event["path"] in SENSITIVE_PATHS:
+            grouped_events[event["ip"]].append(
+                (event["timestamp"], event["path"])
+            )
+
+    alerts = []
+
+    for ip, requests in sorted(grouped_events.items()):
+        requests.sort(key=lambda item: item[0])
+
+        left = 0
+
+        for right, (current_time, _) in enumerate(requests):
+            while current_time - requests[left][0] > WINDOW:
+                left += 1
+
+            count = right - left + 1
+
+            if count >= SENSITIVE_PATH_THRESHOLD:
+                paths = sorted({
+                    path
+                    for _, path in requests[left:right + 1]
+                })
+
+                alerts.append({
+                    "ip": ip,
+                    "count": count,
+                    "threshold": SENSITIVE_PATH_THRESHOLD,
+                    "description": "Repeated requests to sensitive paths",
+                    "window_minutes": 5,
+                    "paths": paths,
+                })
+                break
+
+    return alerts
+
+
 def analyse_security_events(file_path):
     events = []
     invalid_records = 0
@@ -153,12 +206,14 @@ def analyse_security_events(file_path):
             })
 
     alerts = detect_alerts(events)
+    sensitive_path_alerts = detect_sensitive_path_alerts(events)
 
     print("\n=== HTTP SECURITY ANALYSIS ===")
     print("Valid records:", len(events))
     print("Invalid records:", invalid_records)
     print("Invalid timestamps:", invalid_timestamps)
-    print("Security alerts:", len(alerts))
+    print("HTTP status alerts:", len(alerts))
+    print("Sensitive-path alerts:", len(sensitive_path_alerts))
 
     for alert in alerts:
         print(
@@ -169,11 +224,21 @@ def analyse_security_events(file_path):
             f"Window: {alert['window_minutes']} minutes"
         )
 
+    for alert in sensitive_path_alerts:
+        print(
+            f"SENSITIVE-PATH ALERT: {alert['ip']} | "
+            f"{alert['description']} | "
+            f"Count: {alert['count']} | "
+            f"Paths: {', '.join(alert['paths'])} | "
+            f"Window: {alert['window_minutes']} minutes"
+        )
+
     return {
         "valid_records": len(events),
         "invalid_records": invalid_records,
         "invalid_timestamps": invalid_timestamps,
         "security_alerts": alerts,
+        "sensitive_path_alerts": sensitive_path_alerts,
     }
 
 

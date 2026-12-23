@@ -124,7 +124,7 @@ Run the automated test suite:
 
     python3 -m unittest discover -s tests -v
 
-The project currently includes 64 automated tests covering HTTP request analytics, security-event analysis, IP and timestamp validation, sliding-window alert detection, response-time calculations, HTTP status codes, and CSV/JSON exports.
+The project currently includes 71 automated tests covering HTTP request analytics, security-event analysis, IP and timestamp validation, sliding-window alert detection, response-time calculations, HTTP status codes, and CSV/JSON exports.
 
 ## HTTP Security Event Analysis
 
@@ -138,6 +138,8 @@ The project also includes `http_security_analyser.py`, a command-line tool for i
 - Rejects malformed JSON and invalid event records.
 - Detects repeated HTTP events using a five-minute sliding window.
 - Reports invalid records and invalid timestamps separately.
+- Detects repeated requests to sensitive paths within five minutes.
+- Reports sensitive-path alerts separately from HTTP status alerts.
 
 ### Security event input format
 
@@ -166,6 +168,20 @@ Timestamps must include timezone information. The analyser converts valid timest
 
 An alert is generated when the threshold is reached within an inclusive five-minute window for the same source IP and HTTP status code.
 
+### Sensitive-path detection
+
+The analyser monitors requests to these configured paths:
+
+| Sensitive path | Purpose |
+|---|---|
+| `/.env` | Environment configuration exposure |
+| `/admin` | Administrative interface discovery |
+| `/config` | Configuration-file discovery |
+| `/backup` | Backup-resource discovery |
+| `/wp-login.php` | WordPress login endpoint discovery |
+
+An alert is generated when the same source IP makes three or more requests to configured sensitive paths within an inclusive five-minute window. Repeated requests to the same sensitive path also count. Requests are grouped by source IP, regardless of HTTP status code. Path matching is exact.
+
 These rules are basic detection heuristics. An alert is an indicator for investigation, not proof of malicious activity.
 
 ### Run the security analyser
@@ -177,6 +193,10 @@ Analyse the included security-event dataset:
 Analyse the invalid-record dataset:
 
     python3 http_security_analyser.py sample-data/http_invalid_events.jsonl
+
+Analyse the sensitive-path detection dataset:
+
+    python3 http_security_analyser.py sample-data/http_sensitive_path_events.jsonl
 
 The security analyser uses fixed thresholds defined in the source code. It does not currently export reports or provide configurable detection thresholds.
 
@@ -190,7 +210,8 @@ The security analyser uses fixed thresholds defined in the source code. It does 
     ├── sample-data/
     │   ├── requests.jsonl
     │   ├── http_security_events.jsonl
-    │   └── http_invalid_events.jsonl
+    │   ├── http_invalid_events.jsonl
+    │   └── http_sensitive_path_events.jsonl
     ├── tests/
     │   ├── test_analyze_requests.py
     │   ├── test_http_security_analyser.py
